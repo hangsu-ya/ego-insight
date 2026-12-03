@@ -1,5 +1,5 @@
 /* =========================================================
-   EGO 인사이트 — 앱 (라우팅 · 카테고리 버튼 · 실데이터 글 생성)
+   행수의 인사이트 — 앱 (라우팅 · 카테고리 버튼 · 실데이터 글 생성)
    ========================================================= */
 (function () {
   const CATS = window.EGO_CATEGORIES;
@@ -113,7 +113,7 @@
       }
       body.push({ t: "quotes", v: s.analysts.map((a) => ({ who: `${a.broker} · ${a.date.slice(2).replace(/-/g, ".")}`, text: a.gist })) });
       body.push({ t: "chart", i: 0 });
-      body.push({ t: "h", v: "EGO 정리: 체크할 점" });
+      body.push({ t: "h", v: "행수 정리: 체크할 점" });
       body.push({ t: "pm", plus: s.points.plus, minus: s.points.minus });
       body.push({ t: "note", v: "본 글은 공개된 리포트·시세를 정리한 정보이며 투자 권유가 아닙니다. 투자 판단과 책임은 본인에게 있습니다." });
 
@@ -123,17 +123,31 @@
         ...(s.sources || []),
         ...(s.merger ? window.EGO_STOCK_SOURCES.asiana : [])
       ];
+      const key = [
+        `현재가 ${won(st.last)}(${st.date.slice(5).replace("-", ".")}) · 1년 ${pct(st.y1)} · 52주 고점 대비 ${pct((st.last / st.hi[2] - 1) * 100)}`,
+        s.consensus ? `증권사 평균 의견 '${s.consensus.opinion}', 목표가 ${won(s.consensus.target)} (현재가 대비 ${pct(upside)})`
+          : s.merger ? `${+s.merger.mergeDate.slice(5, 7)}월 ${+s.merger.mergeDate.slice(8)}일 ${s.merger.partnerName}에 흡수합병 예정, 이론가 ≈ ${won(implied)} (현재가 대비 ${pct((implied / st.last - 1) * 100)})`
+          : `긍정: ${s.points.plus[0]}`,
+        `체크할 점: ${s.points.minus[0]}`
+      ];
       return {
-        id: "st-" + s.code, cat: "stock", date: s.date, title: `${s.name}: ${s.headline}`,
-        summary: s.summary, likes: 0, comments: s.analysts.length, real: true,
+        id: "st-" + s.code, cat: "stock", date: st.date, title: `${s.name}: ${s.headline}`,
+        summary: s.summary, key, likes: 0, comments: s.analysts.length, real: true,
         chart, charts: [candle], body, sources, tag: s.sector
       };
     });
 
     // 한눈에 보기
     const stats = S.map((s) => ({ s, st: stat(s) }));
+    const byY1 = stats.slice().sort((a, b) => b.st.y1 - a.st.y1);
+    const withTgt = stats.filter(({ s }) => s.consensus).map(({ s, st }) => ({ s, up: (s.consensus.target / st.last - 1) * 100 })).sort((a, b) => b.up - a.up);
     const ov = {
-      id: "st-overview", cat: "stock", date: "2026-12-02", real: true, pin: true,
+      id: "st-overview", cat: "stock", date: stats[0].st.date, real: true, pin: true,
+      key: [
+        `${((n) => (n === stats.length ? `${n}종목 모두` : `${stats.length}종목 중 ${n}종목이`))(stats.filter(({ st }) => st.y1 < 0).length)} 1년 수익률 마이너스 (가장 선방 ${byY1[0].s.name} ${pct(byY1[0].st.y1)}, 가장 부진 ${byY1.at(-1).s.name} ${pct(byY1.at(-1).st.y1)})`,
+        `목표가와 거리가 가장 먼 종목은 ${withTgt[0].s.name}(${pct(withTgt[0].up)}), 그다음 ${withTgt[1].s.name}(${pct(withTgt[1].up)})`,
+        "롯데지주·LG유플러스·코오롱인더는 PBR 1배 미만·배당 4~5%대, 아시아나는 12월 16일 합병"
+      ],
       title: "관심 7종목 한눈에: 1년 수익률과 증권사 목표가",
       summary: "삼성중공업·아시아나항공·LG유플러스·코오롱인더·롯데지주·디어유·ACE MSCI인도네시아(합성)의 주가 흐름과 애널리스트 시각을 한 장에 정리했습니다.",
       likes: 0, comments: 0, tag: "종합",
@@ -152,7 +166,7 @@
         note: "컨센서스: 에프앤가이드, 최근 3개월 증권사 전망 평균 (2026.12.01)"
       }],
       body: [
-        { t: "p", v: "관심 종목 7개를 같은 잣대로 놓고 봤습니다. 1년 동안 오른 종목은 거의 없고, 대부분 고점에서 크게 내려와 있습니다. 반대로 증권사 목표가와의 거리는 벌어져 있습니다." },
+        { t: "p", v: "관심 종목 7개를 같은 잣대로 놓고 봤습니다. 1년 동안 오른 종목이 하나도 없고, 대부분 고점에서 크게 내려와 있습니다. 반대로 증권사 목표가와의 거리는 벌어져 있습니다." },
         { t: "chart" },
         { t: "table", head: ["종목", "현재가", "1년", "고점 대비", "의견", "목표가", "괴리율"], cls: "tbl-sm", rows: stats.map(({ s, st }) => [
           s.name, num(st.last), pct(st.y1), pct((st.last / st.hi[2] - 1) * 100),
@@ -232,6 +246,11 @@
       title: "용인·수원·성남 20평대 이상 아파트, 2년 새 얼마나 올랐나",
       summary: "8개 대표 단지의 전용 84㎡·59㎡ 실거래를 분기별로 묶었습니다. 2024년 초를 100으로 놓고 세 도시의 흐름을 비교합니다.",
       likes: 0, comments: 0, tag: "종합",
+      key: [
+        `84㎡ 지수 1년 전 대비: ${cities.map((c) => `${c} ${pct(cityYoY(c))}`).join(" · ")}`,
+        "한국부동산원 기준 2026년 누적 상승률도 영통·수지·분당·기흥 모두 17~20%대",
+        "11월 들어 분당은 상승폭이 줄고 수지는 커지는 등 지역별 온도 차가 생기는 중"
+      ],
       chart: {
         type: "line", title: "도시별 84㎡ 실거래가 지수 (2024년 1분기 = 100)",
         labels: Q.map(qLabel), connect: true, dec: 0,
@@ -282,6 +301,14 @@
         id: byCity[city].id, cat: "realestate", date: `2026-12-0${2 - (ci > 0 ? 1 : 0)}`, real: true, tag: city,
         title: byCity[city].title,
         summary: `${city} ${byCity[city].gus} 대표 단지의 전용 84㎡·59㎡ 매매 실거래를 분기 평균으로 정리했습니다.`,
+        key: (() => {
+          const top = best[0], pricey = best.slice().sort((x, y) => y.d.last.p - x.d.last.p)[0];
+          return [
+            `${city} 84㎡ 지수는 1년 전보다 ${pct(cityYoY(city))} (대표 ${list.length}개 단지 평균)`,
+            `1년 상승률 1위: ${short(top.c)} ${top.a}㎡ ${pct(top.y)}, 최근 ${eok(top.d.last.p)}`,
+            `최근 거래가 가장 높은 곳: ${short(pricey.c)} ${pricey.a}㎡ ${eok(pricey.d.last.p)} (${pricey.d.last.date.slice(2).replace(/-/g, ".")})`
+          ];
+        })(),
         likes: 0, comments: 0,
         chart: {
           type: "line", title: `${city} 대표 단지 분기 평균 실거래가 (억원)`,
@@ -308,6 +335,11 @@
       id: "re-heatmap", cat: "realestate", date: "2026-11-30", real: true, tag: "히트맵",
       title: "단지별 1년 상승률 히트맵: 어디가 먼저 달아올랐나",
       summary: "같은 분기의 1년 전 평균과 비교한 상승률을 색으로 표시했습니다. 색이 진할수록 많이 오른 구간입니다.",
+      key: [
+        "분당 재건축 기대 단지(시범현대·양지금호)가 2025년 2분기부터 가장 먼저 올랐습니다.",
+        "2026년엔 수지·수정 신축급, 4분기엔 영통 동수원자이까지 상승이 번졌습니다.",
+        "거래가 적은 분기는 한두 건에 숫자가 크게 흔들리니 색만 보고 단정하지 마세요."
+      ],
       likes: 0, comments: 0,
       chart: {
         type: "heatmap", title: "전용 84㎡ 분기 평균가 전년 동기 대비 변동률 (%)",
@@ -355,6 +387,11 @@
       id: "mac-rate", cat: "macro", date: "2026-12-02", real: true, tag: "기준금리",
       title: `한국은행, 다시 올리기 시작했다: 기준금리 ${yStart.toFixed(2)}% → ${lastBase[1].toFixed(2)}%`,
       summary: `1년 넘게 2.50%에 머물던 기준금리가 2026년 하반기 들어 세 번 올라 ${lastBase[1].toFixed(2)}%가 됐습니다. 미국 정책금리, 국고채 3년물, 물가와 함께 한국은행 통계로 정리했습니다.`,
+      key: [
+        `기준금리 ${yStart.toFixed(2)}% → ${lastBase[1].toFixed(2)}%: 2026년 ${changes.filter(([k, v, p]) => k >= "2026-01" && v > p).map(([k]) => +k.slice(5) + "월").join("·")} 인상`,
+        `미국 ${lastUs[1].toFixed(3)}%와의 금리차 ${(gap > 0 ? "+" : "") + gap.toFixed(3)}%p, 국고채 3년 ${lastK3[1].toFixed(2)}%`,
+        `물가 상승률 ${pct(cpiYoY(lastCpiK))}(${mLab(lastCpiK)}), 시장금리가 기준금리보다 먼저 움직였습니다.`
+      ],
       likes: 0, comments: 0,
       chart: {
         type: "line", title: "기준금리 · 미국 정책금리 · 국고채 3년 (월별, 연%)",
@@ -375,7 +412,7 @@
           { name: "기준금리", values: months.filter((k) => k >= "2024-01" && k <= lastCpiK).map((k) => mapOf(M.base)[k]) }
         ],
         colors: ["#e03131", color], suffix: "%", dec: 1, maxLabels: 8,
-        note: "물가 상승률은 소비자물가지수(2020=100)로 EGO가 계산 · 출처: 한국은행 ECOS"
+        note: "물가 상승률은 소비자물가지수(2020=100)로 행수가 계산 · 출처: 한국은행 ECOS"
       }],
       body: [
         { t: "stats", v: [
@@ -407,6 +444,11 @@
       id: "mac-fx", cat: "macro", date: "2026-12-02", real: true, tag: "원/달러",
       title: `원/달러 ${num(hi[1], 1)}원 → ${num(last[1], 1)}원: 반년 새 ${Math.abs((last[1] / hi[1] - 1) * 100).toFixed(1)}% 원화 강세`,
       summary: `6월 초 ${num(hi[1], 1)}원까지 올랐던 원/달러 환율이 하반기 빠르게 내려와 1,320원대에 머물고 있습니다. 최근 1년 일별 종가와 3년 월평균으로 봅니다.`,
+      key: [
+        `현재 ${num(last[1], 1)}원(${dateDot(last[0])}), 1년 최고 ${num(hi[1], 1)}원보다 ${pct((last[1] / hi[1] - 1) * 100)}`,
+        `1년 전(${num(d[0][1], 1)}원)과 비교하면 ${pct((last[1] / d[0][1] - 1) * 100)}, 원화 가치가 올랐습니다.`,
+        "수출 호황으로 달러 유입이 늘어난 시기와 원화 강세가 겹칩니다."
+      ],
       likes: 0, comments: 0,
       chart: {
         type: "line", title: "원/달러 환율 최근 1년 (일별 종가, 원)",
@@ -470,6 +512,11 @@
       id: "ind-semi", cat: "industry", date: "2026-12-01", real: true, tag: "반도체",
       title: `반도체 수출 금액, 2년 전의 ${(semi[lastK] / semi[`${+lastK.slice(0, 4) - 2}${lastK.slice(4)}`]).toFixed(1)}배: 수출금액지수 ${num(semi[lastK], 0)}`,
       summary: "한국은행 수출금액지수로 보면 반도체 수출 금액은 2020년의 6~7배 수준입니다. 2026년 들어서는 매달 전년 같은 달의 2배를 넘었습니다.",
+      key: [
+        `반도체 수출금액지수 ${num(semi[lastK], 0)}(${mLab(lastK)}): 2020년의 ${(semi[lastK] / 100).toFixed(1)}배, 전년 동월 대비 ${pct(yoy(semi, lastK), 0)}`,
+        `2026년 1~${+lastK.slice(5)}월 중 ${k26.filter((k) => yoy(semi, k) >= 100).length}개월이 전년 같은 달의 2배 이상`,
+        "반도체가 전체 수출을 끌어올리고 있지만, 지수는 금액 기준이라 가격 상승 효과가 큽니다."
+      ],
       likes: 0, comments: 0,
       chart: {
         type: "line", title: "수출금액지수: 전체 · 반도체 · 컴퓨터 (2020=100, 월별)",
@@ -487,7 +534,7 @@
         labels: k26.map((k) => +k.slice(5) + "월"),
         series: [{ name: "증가율", values: k26.map((k) => Math.round(yoy(semi, k))) }],
         posColor: color, suffix: "%", dec: 0,
-        note: "EGO 계산: (해당 월 지수 ÷ 전년 같은 달 지수 − 1)"
+        note: "행수 계산: (해당 월 지수 ÷ 전년 같은 달 지수 − 1)"
       }],
       body: [
         { t: "stats", v: [
@@ -515,6 +562,11 @@
       id: "ind-trade", cat: "industry", date: "2026-11-30", real: true, tag: "수출입",
       title: `월 수출 1,000억 달러 시대: 2026년 1~${+lastK.slice(5)}월 무역흑자 ${num(eok$(bal26), 0)}억 달러`,
       summary: "2025년까지 월 500~600억 달러이던 수출이 2026년 6월부터 1,000억 달러를 넘나듭니다. 수입도 늘었지만 수출이 훨씬 빨리 늘어 흑자 폭이 커졌습니다.",
+      key: [
+        `${+lastK.slice(5)}월 수출 ${num(eok$(exp[lastK]), 0)}억 달러, 전년 동월 대비 ${pct(yoy(exp, lastK), 1)}`,
+        `2026년 1~${+lastK.slice(5)}월 무역흑자 ${num(eok$(bal26), 0)}억 달러 (수출 누적 ${num(eok$(sum26), 0)}억 달러)`,
+        "흑자로 달러가 많이 들어오면서 원화 강세 흐름과 맞물려 있습니다."
+      ],
       likes: 0, comments: 0,
       chart: {
         type: "line", title: "월별 수출 · 수입 (억 달러, 통관 기준)",
@@ -572,6 +624,11 @@
       id: "pol-bills", cat: "politics", date: "2026-12-02", real: true, tag: "국회",
       title: `22대 국회 법률안 ${num(nowP)}건, 국회 문턱 넘은 건 ${rr(nowP, nowR)}%`,
       summary: `21대 국회 같은 기간보다 법안은 ${pct((nowP / befP - 1) * 100)} 더 많이 나왔지만, 반영률은 ${rr(befP, befR)}%에서 ${rr(nowP, nowR)}%로 낮아졌습니다. 국회 의안정보시스템 통계로 정리했습니다.`,
+      key: [
+        `22대 국회 법률안 ${num(nowP)}건, 21대 같은 기간보다 ${pct((nowP / befP - 1) * 100)}`,
+        `반영률은 ${rr(befP, befR)}% → ${rr(nowP, nowR)}%로 하락 (의원 발의 ${rr(B.byKind[1][1], B.byKind[1][2]).toFixed(1)}%)`,
+        `가장 많이 발의된 법은 ${B.top[0][0]}(${num(B.top[0][1])}건)`
+      ],
       likes: 0, comments: 0,
       chart: {
         type: "bars", title: "발의 주체별 반영률: 22대 vs 21대 같은 기간 (%)",
@@ -622,6 +679,11 @@
       id: "pol-budget", cat: "politics", date: "2026-12-02", real: true, tag: "예산",
       title: `2027년 예산안 ${G.total.y2027}조: 어디에 얼마나 늘렸나`,
       summary: `정부가 낸 2027년 예산안은 총지출 ${G.total.y2027}조 원으로 올해보다 ${G.total.growth}% 늘었습니다. 12개 분야별 금액과 증가율을 정리했습니다.`,
+      key: [
+        `총지출 ${G.total.y2027}조 원(+${G.total.growth}%), 국세 ${G.taxRevenue.y2026}조 → ${G.taxRevenue.y2027}조로 세수 급증`,
+        `증가율 1위 산업·중기·에너지(${pct(g(sec[4]))}), 금액 1위 보건·복지·고용(${sec[0][2]}조)`,
+        "추가 세수를 미래대응기금에 쓸지, 국채 상환에 먼저 쓸지가 국회 심사의 쟁점"
+      ],
       likes: 0, comments: 0,
       chart: {
         type: "donut", title: "2027년 예산안 분야별 배분 (조 원, 정부안)",
@@ -633,7 +695,7 @@
         labels: byGrowth.map((r) => shortName[r[0]] || r[0]),
         series: [{ name: "증가율", values: byGrowth.map(g) }],
         posColor: color, suffix: "%", dec: 1,
-        note: "EGO 계산: 보도된 분야별 금액(조 원, 소수점 첫째 자리)으로 계산"
+        note: "행수 계산: 보도된 분야별 금액(조 원, 소수점 첫째 자리)으로 계산"
       }],
       body: [
         { t: "stats", v: [
@@ -718,7 +780,7 @@
         <div class="pc-body">
           <div class="pc-meta"><span class="pc-cat" style="color:${c.color}">${esc(c.name)}</span>${p.tag ? `<span class="pc-tag">${esc(p.tag)}</span>` : ""}</div>
           <a href="#/post/${p.id}" class="pc-title">${esc(p.title)} <span class="cm">[${p.comments}]</span></a>
-          <p class="pc-sum">${esc(p.summary)}</p>
+          ${p.key ? `<ol class="pc-key">${p.key.map((k) => `<li>${esc(k)}</li>`).join("")}</ol>` : `<p class="pc-sum">${esc(p.summary)}</p>`}
           <div class="pc-foot"><span>${dateDot(p.date)}</span><span>♡ ${p.likes + (state.liked[p.id] ? 1 : 0)}</span></div>
         </div>
       </article>`;
@@ -730,7 +792,7 @@
     let posts = ALL.filter((p) => catId === "all" || p.cat === catId);
     if (state.search) {
       const q = state.search.toLowerCase();
-      posts = posts.filter((p) => (p.title + p.summary + (p.tag || "")).toLowerCase().includes(q));
+      posts = posts.filter((p) => (p.title + p.summary + (p.key || []).join(" ") + (p.tag || "")).toLowerCase().includes(q));
     }
     posts = sorted(posts);
     const feat = posts[0];
@@ -813,9 +875,10 @@
         <header class="post-head">
           <a href="#/cat/${c.id}" class="post-cat" style="color:${c.color}">${esc(c.name)}</a>${p.real ? `<span class="pc-tag real">실데이터</span>` : p.sample ? `<span class="pc-tag">예시 데이터</span>` : ""}
           <h1>${esc(p.title)}</h1>
-          <div class="post-meta"><span class="mini-avatar">E</span> EGO 인사이트 · ${dateDot(p.date)}</div>
+          <div class="post-meta"><span class="mini-avatar">행</span> 행수의 인사이트 · ${dateDot(p.date)}</div>
         </header>
         <div class="post-body">
+          ${p.key ? `<section class="keybox"><h4>핵심 3줄 요약</h4><ol>${p.key.map((k, i) => `<li style="--i:${i}">${esc(k)}</li>`).join("")}</ol></section>` : ""}
           ${p.body.map((b) => block(b, p, c.color)).join("")}
           ${src ? `<div class="sources"><b>출처·참고</b><ul>${src}</ul></div>` : ""}
         </div>
